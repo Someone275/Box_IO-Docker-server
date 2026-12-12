@@ -105,6 +105,18 @@ CREATE TABLE IF NOT EXISTS account_invites (
   created_at TEXT DEFAULT (datetime('now')),
   FOREIGN KEY (invited_by) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS ota_firmware (
+  device_key_id INTEGER PRIMARY KEY,
+  filename TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  md5 TEXT NOT NULL,
+  stored_at TEXT DEFAULT (datetime('now')),
+  applied_at TEXT,
+  reported_md5 TEXT,
+  reported_at TEXT,
+  FOREIGN KEY (device_key_id) REFERENCES device_keys(id) ON DELETE CASCADE
+);
 `);
 
 const userColumns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];

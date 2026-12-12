@@ -102,7 +102,7 @@ function isDocument(value: unknown): value is LicenseDocument {
     doc.v === 1 &&
     Number.isInteger(doc.id) &&
     doc.id > 0 &&
-    (doc.kind === "year" || doc.kind === "trial" || doc.kind === "test") &&
+    (doc.kind === "year" || doc.kind === "trial" || doc.kind === "test" || doc.kind === "promo") &&
     typeof doc.holder === "string" &&
     typeof doc.expiresAt === "string" &&
     typeof doc.instanceId === "string" &&

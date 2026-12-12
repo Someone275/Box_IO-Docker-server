@@ -5,6 +5,7 @@ import { sendEmail, sendSms } from "./notify.js";
 import { watchdogConfig } from "./watchdog.js";
 import { fanoutOffsets, numericList, recordPinHistory } from "./history.js";
 import { licenseAllowsData } from "./license.js";
+import { otaOffer, sendFirmware } from "./ota.js";
 import { clientPinValue, DEVICE_STATUS_PIN } from "./status-pin.js";
 
 interface DeviceRow {
@@ -221,6 +222,20 @@ export function createDeviceRouter(): Router {
   router.get("/watchdog", (req, res) => {
     const device = (req as unknown as { device: DeviceRow }).device;
     res.json({ ok: true, ...watchdogConfig(device.id) });
+  });
+
+  router.get("/ota", (req, res) => {
+    const device = (req as unknown as { device: DeviceRow }).device;
+    const raw = req.query.md5;
+    const md5 = typeof raw === "string" ? raw : "";
+    res.json({ ok: true, ...otaOffer(device.id, md5) });
+  });
+
+  router.get("/ota/bin", (req, res) => {
+    const device = (req as unknown as { device: DeviceRow }).device;
+    if (!sendFirmware(device.id, res)) {
+      res.status(404).json({ error: "No firmware for this key" });
+    }
   });
 
   router.all("/pull", (req, res) => {

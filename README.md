@@ -243,7 +243,7 @@ crontab -l
 
 ### 5. Create the admin account
 
-Open `https://boxio.example.com`. Create the admin user. Generate a device key. It starts with `bx_`. Put that key in the sketch as `BOXIO_AUTH`. Create a project, add widgets, choose **Save layout**, then switch to **Live**.
+Open `https://boxio.example.com`. Create the admin user. Generate a device key. It starts with `bx_`. Put that key in the sketch as `BOXIO_AUTH`. On **Device keys**, choose that key and send one compiled ESP32 or ESP8266 application file. A sketch turns that download on with `BOXIO_OTA` set to 1 before the include. The module checks `/hw/ota` and takes the file from `/hw/ota/bin`. Create a project, add widgets, choose **Save layout**, then switch to **Live**.
 
 Pin values stay empty until **License** has a trial or a paid year. A year is $30. A trial is 30 days, once per account.
 

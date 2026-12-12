@@ -31,4 +31,15 @@ export const api = {
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  sendFirmware: async (id: number, file: File) => {
+    const headers = new Headers();
+    headers.set("Content-Type", "application/octet-stream");
+    headers.set("X-Firmware-Name", file.name);
+    const token = getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const res = await fetch(`/api/keys/${id}/firmware`, { method: "POST", headers, body: file });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new Error(data.error || res.statusText || "Send failed");
+    return data;
+  },
 };

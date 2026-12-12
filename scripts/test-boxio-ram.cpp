@@ -38,6 +38,7 @@ int main() {
   if (BOXIO_MAX_PENDING != 12 || BOXIO_PENDING_LEN != 96) return fail("host pending");
   if (BOXIO_WATCH_HOST != 64) return fail("host watch");
 #endif
+  if (BOXIO_OTA != 0) return fail("ota stays off unless the sketch turns it on");
   printf("ok\n");
   return 0;
 }

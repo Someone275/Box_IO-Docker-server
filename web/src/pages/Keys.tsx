@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Copy, Pencil, Plus, Trash2, ArrowUpFromLine } from "lucide-react";
 import { api } from "@/lib/api";
-import type { DeviceKey } from "@/lib/types";
+import type { DeviceFirmware, DeviceKey } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,27 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+const selectClass = "h-10 w-full rounded-lg border border-line bg-bg px-3 text-sm";
+
+function formatSize(size: number): string {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatWhen(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value.replace(" ", "T") + "Z");
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
+function firmwareLabel(firmware: DeviceFirmware): string {
+  if (firmware.reported_md5 && firmware.reported_md5 === firmware.md5) return "Installed on the module";
+  if (!firmware.reported_at) return "Waiting for the module to check in";
+  return "The module is still on other firmware. It downloads this file on its next check.";
+}
+
 export function KeysPage() {
   const [keys, setKeys] = useState<DeviceKey[]>([]);
   const [name, setName] = useState("ESP32 living room");
@@ -22,6 +43,10 @@ export function KeysPage() {
   const [copied, setCopied] = useState<number | null>(null);
   const [renameId, setRenameId] = useState<number | null>(null);
   const [renameName, setRenameName] = useState("");
+  const [targetId, setTargetId] = useState<number | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   async function load() {
     try {
@@ -36,6 +61,14 @@ export function KeysPage() {
   useEffect(() => {
     void load();
   }, []);
+
+  useEffect(() => {
+    if (keys.length === 0) {
+      setTargetId(null);
+      return;
+    }
+    if (targetId == null || !keys.some((key) => key.id === targetId)) setTargetId(keys[0].id);
+  }, [keys, targetId]);
 
   async function create() {
     try {
@@ -52,6 +85,34 @@ export function KeysPage() {
     if (!confirm("Delete this device key? Hardware using it will disconnect.")) return;
     await api.del(`/api/keys/${id}`);
     await load();
+  }
+
+  const target = keys.find((key) => key.id === targetId) ?? null;
+
+  async function send() {
+    if (!target || !file) return;
+    setSending(true);
+    setError("");
+    try {
+      await api.sendFirmware(target.id, file);
+      setFile(null);
+      if (fileRef.current) fileRef.current.value = "";
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send firmware");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function clearFirmware(id: number) {
+    if (!confirm("Remove this firmware? The module will keep the sketch it is running.")) return;
+    try {
+      await api.del(`/api/keys/${id}/firmware`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove firmware");
+    }
   }
 
   async function rename() {
@@ -81,6 +142,71 @@ export function KeysPage() {
           Generate key
         </Button>
       </div>
+      <Card>
+        <CardContent className="space-y-4 py-4">
+          <div>
+            <h2 className="text-lg font-semibold">Over the air</h2>
+            <p className="mt-1 text-sm text-muted">
+              Send a compiled application <span className="font-mono text-ink">.bin</span> and choose the
+              device key that should install it. The module downloads that file on its next check. This works
+              on ESP32 and ESP8266 sketches that turn OTA on with{" "}
+              <span className="font-mono text-ink">#define BOXIO_OTA 1</span> before the library include. Leave
+              that line out and the update code stays off the board. Use the application binary from Export
+              Compiled Binary, and an ESP32 partition scheme that has an OTA slot.
+            </p>
+          </div>
+          {keys.length === 0 ? (
+            <p className="text-sm text-muted">Generate a device key before sending firmware.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+              <div className="space-y-2">
+                <Label htmlFor="ota-key">Device key</Label>
+                <select
+                  id="ota-key"
+                  className={selectClass}
+                  value={targetId ?? ""}
+                  onChange={(e) => setTargetId(Number(e.target.value))}
+                >
+                  {keys.map((key) => (
+                    <option key={key.id} value={key.id}>
+                      {key.name} · {key.online ? "Online" : "Offline"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ota-file">Compiled file</Label>
+                <input
+                  id="ota-file"
+                  ref={fileRef}
+                  type="file"
+                  accept=".bin,application/octet-stream"
+                  className="flex h-10 w-full items-center text-sm text-muted file:mr-3 file:h-8 file:rounded-lg file:border-0 file:bg-panel-2 file:px-3 file:text-sm file:text-ink"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
+              </div>
+              <Button disabled={!target || !file || sending} onClick={() => void send()}>
+                <ArrowUpFromLine size={16} />
+                {sending ? "Sending" : "Send"}
+              </Button>
+            </div>
+          )}
+          {target?.firmware && (
+            <div className="rounded-lg border border-line px-3 py-3 text-sm">
+              <div className="font-medium">{target.firmware.name}</div>
+              <div className="mt-1 text-muted">
+                {formatSize(target.firmware.size)} · stored {formatWhen(target.firmware.stored_at)}
+              </div>
+              <div className="mt-1">{firmwareLabel(target.firmware)}</div>
+              <div className="mt-1 break-all font-mono text-xs text-muted">{target.firmware.md5}</div>
+              <Button className="mt-3" variant="secondary" size="sm" onClick={() => void clearFirmware(target.id)}>
+                <Trash2 size={14} />
+                Remove firmware
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
       {error && <p className="text-sm text-danger">{error}</p>}
       {keys.length === 0 ? (
         <Card>
@@ -103,6 +229,11 @@ export function KeysPage() {
                   <div className="mt-1 text-xs text-muted">
                     Last seen: {key.last_seen || "never"}
                   </div>
+                  {key.firmware && (
+                    <div className="mt-1 text-xs text-muted">
+                      Firmware: {key.firmware.name} · {firmwareLabel(key.firmware)}
+                    </div>
+                  )}
                   <div className="mt-1 break-all font-mono text-xs text-muted">
                     {window.location.origin}/public/{key.key}/V0
                   </div>

@@ -118,6 +118,16 @@ export interface Project {
   access?: "owner" | "view";
 }
 
+export interface DeviceFirmware {
+  name: string;
+  size: number;
+  md5: string;
+  stored_at: string;
+  applied_at: string | null;
+  reported_md5: string | null;
+  reported_at: string | null;
+}
+
 export interface DeviceKey {
   id: number;
   name: string;
@@ -125,6 +135,7 @@ export interface DeviceKey {
   last_seen: string | null;
   online: number;
   created_at?: string;
+  firmware?: DeviceFirmware | null;
 }
 
 export interface User {

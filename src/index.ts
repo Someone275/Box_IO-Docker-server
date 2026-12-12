@@ -25,7 +25,18 @@ deviceApp.get("/", (_req, res) => {
     service: "Box IO device hub",
     port: DEVICE_PORT,
     protocol: "http",
-    paths: ["/hw/ping", "/hw/vw", "/hw/vr", "/hw/pull", "/hw/watchdog", "/hw/property", "/hw/email", "/hw/sms"],
+    paths: [
+      "/hw/ping",
+      "/hw/vw",
+      "/hw/vr",
+      "/hw/pull",
+      "/hw/watchdog",
+      "/hw/ota",
+      "/hw/ota/bin",
+      "/hw/property",
+      "/hw/email",
+      "/hw/sms",
+    ],
   });
 });
 deviceApp.get("/health", (_req, res) => res.json({ ok: true, role: "device" }));
@@ -44,8 +55,15 @@ webApp.use((error: unknown, req: express.Request, res: express.Response, next: e
     next(error);
     return;
   }
-  const message = error instanceof Error && error.message ? error.message : "Request failed";
-  if (!res.headersSent) res.status(500).json({ error: message });
+  const status =
+    typeof error === "object" && error && "status" in error ? Number((error as { status?: number }).status) : 500;
+  const tooLarge = status === 413;
+  const message = tooLarge
+    ? "That file is larger than 8 MB."
+    : error instanceof Error && error.message
+      ? error.message
+      : "Request failed";
+  if (!res.headersSent) res.status(tooLarge ? 413 : 500).json({ error: message });
 });
 
 if (existsSync(webDir)) {

@@ -63,7 +63,7 @@ export function LicensePage() {
   }
 
   const kindLabel =
-    status?.kind === "year" ? "1 year" : status?.kind === "trial" ? "30-day trial" : status?.kind === "test" ? "test" : status?.kind;
+    status?.kind === "year" ? "1 year" : status?.kind === "trial" ? "30-day trial" : status?.kind === "test" ? "test" : status?.kind === "promo" ? "promo" : status?.kind;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

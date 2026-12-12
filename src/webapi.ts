@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db, getSettings, setSetting, userCount } from "./db.js";
@@ -36,6 +36,9 @@ import { licenseAllowsData } from "./license.js";
 import { mountLicenseRoutes } from "./license-api.js";
 import { emitToUser } from "./broadcast.js";
 import { buildBackup, restoreBackup } from "./backup.js";
+import { firmwareStatus, removeFirmware, saveFirmware } from "./ota.js";
+
+const firmwareBody = express.raw({ type: "application/octet-stream", limit: "8mb" });
 
 const usernameSchema = z
   .string()
@@ -416,8 +419,10 @@ export function createWebRouter(): Router {
         `SELECT id, name, key, last_seen, online, created_at
          FROM device_keys WHERE user_id = ? ORDER BY id DESC`,
       )
-      .all(user.id);
-    res.json({ keys });
+      .all(user.id) as { id: number; name: string; key: string; last_seen: string | null; online: number; created_at: string }[];
+    res.json({
+      keys: keys.map((key) => ({ ...key, firmware: firmwareStatus(key.id) })),
+    });
   });
 
   router.post("/keys", authMiddleware, (req, res) => {
@@ -490,13 +495,59 @@ export function createWebRouter(): Router {
       res.status(403).json({ error: "This account can only view dashboards" });
       return;
     }
-    const result = db
-      .prepare("DELETE FROM device_keys WHERE id = ? AND user_id = ?")
-      .run(Number(req.params.id), user.id);
-    if (!result.changes) {
+    const id = Number(req.params.id);
+    const owned = db.prepare("SELECT id FROM device_keys WHERE id = ? AND user_id = ?").get(id, user.id);
+    if (!owned) {
       res.status(404).json({ error: "Key not found" });
       return;
     }
+    removeFirmware(id);
+    db.prepare("DELETE FROM device_keys WHERE id = ? AND user_id = ?").run(id, user.id);
+    res.json({ ok: true });
+  });
+
+  router.post(
+    "/keys/:id/firmware",
+    authMiddleware,
+    (req, res, next) => {
+      const { user } = req as AuthedRequest;
+      if (user.role === "viewer") {
+        res.status(403).json({ error: "This account can only view dashboards" });
+        return;
+      }
+      next();
+    },
+    firmwareBody,
+    (req, res) => {
+      const { user } = req as AuthedRequest;
+      const headerName = req.header("x-firmware-name") || "firmware.bin";
+      const body = req.body;
+      if (!Buffer.isBuffer(body) || body.length === 0) {
+        res.status(400).json({ error: "Send the compiled .bin file." });
+        return;
+      }
+      const saved = saveFirmware(user.id, Number(req.params.id), headerName, body);
+      if (!saved.ok) {
+        res.status(saved.status).json({ error: saved.error });
+        return;
+      }
+      res.json({ firmware: saved.firmware });
+    },
+  );
+
+  router.delete("/keys/:id/firmware", authMiddleware, (req, res) => {
+    const { user } = req as AuthedRequest;
+    if (user.role === "viewer") {
+      res.status(403).json({ error: "This account can only view dashboards" });
+      return;
+    }
+    const id = Number(req.params.id);
+    const owned = db.prepare("SELECT id FROM device_keys WHERE id = ? AND user_id = ?").get(id, user.id);
+    if (!owned) {
+      res.status(404).json({ error: "Key not found" });
+      return;
+    }
+    removeFirmware(id);
     res.json({ ok: true });
   });
 
