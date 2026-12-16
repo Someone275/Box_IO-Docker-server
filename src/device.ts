@@ -5,7 +5,7 @@ import { sendEmail, sendSms } from "./notify.js";
 import { watchdogConfig } from "./watchdog.js";
 import { fanoutOffsets, numericList, recordPinHistory } from "./history.js";
 import { licenseAllowsData } from "./license.js";
-import { otaOffer, sendFirmware } from "./ota.js";
+import { otaOffer, rememberBoard, sendFirmware } from "./ota.js";
 import { clientPinValue, DEVICE_STATUS_PIN } from "./status-pin.js";
 
 interface DeviceRow {
@@ -181,7 +181,9 @@ export function createDeviceRouter(): Router {
 
   router.get("/ping", (req, res) => {
     const device = (req as unknown as { device: DeviceRow }).device;
-    res.json({ ok: true, device: device.name, time: Date.now() });
+    const raw = req.query.board;
+    const board = rememberBoard(device.id, typeof raw === "string" ? raw : "");
+    res.json({ ok: true, device: device.name, time: Date.now(), board });
   });
 
   router.all("/vw", (req, res) => {
@@ -227,14 +229,19 @@ export function createDeviceRouter(): Router {
   router.get("/ota", (req, res) => {
     const device = (req as unknown as { device: DeviceRow }).device;
     const raw = req.query.md5;
+    const board = req.query.board;
     const md5 = typeof raw === "string" ? raw : "";
-    res.json({ ok: true, ...otaOffer(device.id, md5) });
+    res.json({
+      ok: true,
+      ...otaOffer(device.id, md5, typeof board === "string" ? board : ""),
+    });
   });
 
   router.get("/ota/bin", (req, res) => {
     const device = (req as unknown as { device: DeviceRow }).device;
-    if (!sendFirmware(device.id, res)) {
-      res.status(404).json({ error: "No firmware for this key" });
+    const board = req.query.board;
+    if (!sendFirmware(device.id, res, typeof board === "string" ? board : "")) {
+      res.status(404).json({ error: "No firmware for this module" });
     }
   });
 

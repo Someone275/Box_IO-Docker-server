@@ -122,6 +122,7 @@ export interface DeviceFirmware {
   name: string;
   size: number;
   md5: string;
+  platform: string;
   stored_at: string;
   applied_at: string | null;
   reported_md5: string | null;
@@ -135,6 +136,7 @@ export interface DeviceKey {
   last_seen: string | null;
   online: number;
   created_at?: string;
+  board?: string | null;
   firmware?: DeviceFirmware | null;
 }
 
