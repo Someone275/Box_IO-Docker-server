@@ -233,7 +233,7 @@ export function KeysPage() {
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
               </div>
-              <Button disabled={!target || !file || sending} onClick={() => void send()}>
+              <Button className="shrink-0 whitespace-nowrap" disabled={!target || !file || sending} onClick={() => void send()}>
                 <ArrowUpFromLine size={16} />
                 {sending ? "Sending" : "Send"}
               </Button>
