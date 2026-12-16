@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS device_keys (
   key TEXT UNIQUE NOT NULL,
   last_seen TEXT,
   online INTEGER DEFAULT 0,
+  board TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
@@ -111,6 +112,7 @@ CREATE TABLE IF NOT EXISTS ota_firmware (
   filename TEXT NOT NULL,
   size INTEGER NOT NULL,
   md5 TEXT NOT NULL,
+  platform TEXT NOT NULL DEFAULT 'esp',
   stored_at TEXT DEFAULT (datetime('now')),
   applied_at TEXT,
   reported_md5 TEXT,
@@ -118,6 +120,16 @@ CREATE TABLE IF NOT EXISTS ota_firmware (
   FOREIGN KEY (device_key_id) REFERENCES device_keys(id) ON DELETE CASCADE
 );
 `);
+
+const keyColumns = db.prepare("PRAGMA table_info(device_keys)").all() as { name: string }[];
+if (!keyColumns.some((column) => column.name === "board")) {
+  db.exec("ALTER TABLE device_keys ADD COLUMN board TEXT");
+}
+
+const firmwareColumns = db.prepare("PRAGMA table_info(ota_firmware)").all() as { name: string }[];
+if (!firmwareColumns.some((column) => column.name === "platform")) {
+  db.exec("ALTER TABLE ota_firmware ADD COLUMN platform TEXT NOT NULL DEFAULT 'esp'");
+}
 
 const userColumns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
 if (!userColumns.some((column) => column.name === "created_by")) {

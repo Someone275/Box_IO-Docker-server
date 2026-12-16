@@ -29,7 +29,54 @@ function formatWhen(value: string | null): string {
   return date.toLocaleString();
 }
 
-function firmwareLabel(firmware: DeviceFirmware): string {
+function boardLabel(board: string | null | undefined): string {
+  switch (board) {
+    case "esp32":
+      return "ESP32";
+    case "esp8266":
+      return "ESP8266";
+    case "esp":
+      return "ESP32 or ESP8266";
+    case "teensy41":
+      return "Teensy 4.1";
+    case "teensy40":
+      return "Teensy 4.0";
+    case "teensymm":
+      return "Teensy MicroMod";
+    case "teensy36":
+      return "Teensy 3.6";
+    case "teensy35":
+      return "Teensy 3.5";
+    case "teensy32":
+      return "Teensy 3.2";
+    case "teensy31":
+      return "Teensy 3.1";
+    case "teensylc":
+      return "Teensy LC";
+    case "samd":
+      return "SAMD";
+    case "sam":
+      return "SAM";
+    case "megaavr":
+      return "MegaAVR";
+    case "avr":
+      return "AVR";
+    default:
+      return "Waiting for board";
+  }
+}
+
+function firmwareFits(firmware: DeviceFirmware, board: string | null | undefined): boolean {
+  if (!board) return false;
+  if (firmware.platform === board) return true;
+  return firmware.platform === "esp" && (board === "esp32" || board === "esp8266");
+}
+
+function firmwareLabel(firmware: DeviceFirmware, board: string | null | undefined): string {
+  if (board && !firmwareFits(firmware, board)) {
+    return `Held back. This file is for ${boardLabel(firmware.platform)}, and the module reported ${boardLabel(board)}.`;
+  }
+  if (!board) return "Waiting for the module to report its board";
   if (firmware.reported_md5 && firmware.reported_md5 === firmware.md5) return "Installed on the module";
   if (!firmware.reported_at) return "Waiting for the module to check in";
   return "The module is still on other firmware. It downloads this file on its next check.";
@@ -147,12 +194,13 @@ export function KeysPage() {
           <div>
             <h2 className="text-lg font-semibold">Over the air</h2>
             <p className="mt-1 text-sm text-muted">
-              Send a compiled application <span className="font-mono text-ink">.bin</span> and choose the
-              device key that should install it. The module downloads that file on its next check. This works
-              on ESP32 and ESP8266 sketches that turn OTA on with{" "}
-              <span className="font-mono text-ink">#define BOXIO_OTA 1</span> before the library include. Leave
-              that line out and the update code stays off the board. Use the application binary from Export
-              Compiled Binary, and an ESP32 partition scheme that has an OTA slot.
+              Send the compiled file for the module that reported itself on this key. An ESP32 or ESP8266 takes
+              its application <span className="font-mono text-ink">.bin</span>. A Teensy 4.1 takes the{" "}
+              <span className="font-mono text-ink">.hex</span> from Export Compiled Binary. The sketch has to
+              turn OTA on with <span className="font-mono text-ink">#define BOXIO_OTA 1</span> before the
+              library include, and the server offers the file only when the reported board matches that file.
+              Leave the line out and the update code stays off the board. On ESP32, the partition scheme has to
+              include an OTA slot.
             </p>
           </div>
           {keys.length === 0 ? (
@@ -180,7 +228,7 @@ export function KeysPage() {
                   id="ota-file"
                   ref={fileRef}
                   type="file"
-                  accept=".bin,application/octet-stream"
+                  accept=".bin,.hex,application/octet-stream"
                   className="flex h-10 w-full items-center text-sm text-muted file:mr-3 file:h-8 file:rounded-lg file:border-0 file:bg-panel-2 file:px-3 file:text-sm file:text-ink"
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
@@ -197,7 +245,9 @@ export function KeysPage() {
               <div className="mt-1 text-muted">
                 {formatSize(target.firmware.size)} · stored {formatWhen(target.firmware.stored_at)}
               </div>
-              <div className="mt-1">{firmwareLabel(target.firmware)}</div>
+              <div className="mt-1">
+                {boardLabel(target.firmware.platform)} · {firmwareLabel(target.firmware, target.board)}
+              </div>
               <div className="mt-1 break-all font-mono text-xs text-muted">{target.firmware.md5}</div>
               <Button className="mt-3" variant="secondary" size="sm" onClick={() => void clearFirmware(target.id)}>
                 <Trash2 size={14} />
@@ -224,6 +274,7 @@ export function KeysPage() {
                   <div className="flex items-center gap-2">
                     <div className="font-medium">{key.name}</div>
                     <Badge tone={key.online ? "ok" : "muted"}>{key.online ? "Online" : "Offline"}</Badge>
+                    <Badge tone="muted">{boardLabel(key.board)}</Badge>
                   </div>
                   <div className="mt-1 break-all font-mono text-xs text-muted">{key.key}</div>
                   <div className="mt-1 text-xs text-muted">
@@ -231,7 +282,7 @@ export function KeysPage() {
                   </div>
                   {key.firmware && (
                     <div className="mt-1 text-xs text-muted">
-                      Firmware: {key.firmware.name} · {firmwareLabel(key.firmware)}
+                      Firmware: {key.firmware.name} · {firmwareLabel(key.firmware, key.board)}
                     </div>
                   )}
                   <div className="mt-1 break-all font-mono text-xs text-muted">

@@ -416,10 +416,18 @@ export function createWebRouter(): Router {
     }
     const keys = db
       .prepare(
-        `SELECT id, name, key, last_seen, online, created_at
+        `SELECT id, name, key, last_seen, online, created_at, board
          FROM device_keys WHERE user_id = ? ORDER BY id DESC`,
       )
-      .all(user.id) as { id: number; name: string; key: string; last_seen: string | null; online: number; created_at: string }[];
+      .all(user.id) as {
+        id: number;
+        name: string;
+        key: string;
+        last_seen: string | null;
+        online: number;
+        created_at: string;
+        board: string | null;
+      }[];
     res.json({
       keys: keys.map((key) => ({ ...key, firmware: firmwareStatus(key.id) })),
     });
@@ -523,7 +531,7 @@ export function createWebRouter(): Router {
       const headerName = req.header("x-firmware-name") || "firmware.bin";
       const body = req.body;
       if (!Buffer.isBuffer(body) || body.length === 0) {
-        res.status(400).json({ error: "Send the compiled .bin file." });
+        res.status(400).json({ error: "Send the compiled sketch file." });
         return;
       }
       const saved = saveFirmware(user.id, Number(req.params.id), headerName, body);
